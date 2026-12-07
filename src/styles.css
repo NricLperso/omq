@@ -99,3 +99,4 @@ input.gros { font-weight: 700; font-size: 18px; }
 .onglets.familles button { border-color: #fff; background: rgba(255,255,255,.15); color: #fff; font-weight: 600; }
 .onglets.familles button.on { background: #fff; color: var(--acc2); }
 .familles-bar + .page .onglets { top: 76px; }
+.cat-titre { margin: 22px 4px 4px; font-size: 18px; }

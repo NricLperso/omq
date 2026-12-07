@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { rpc } from './api.js'
-import { CATS, NOTES, fmtCond, fmtJour, fmtNum, fmtQte, joursSejour, listeCourses, personnesFamille, portionsFamille, scorePlat } from './calc.js'
+import { CATS, CATS_PLATS, NOTES, labelCat, ordreCat, fmtCond, fmtJour, fmtNum, fmtQte, joursSejour, listeCourses, personnesFamille, portionsFamille, scorePlat } from './calc.js'
 
 const ONGLETS = [
   ['suivi', '📊 Suivi'], ['familles', '👪 Familles'], ['plats', '🍝 Plats'], ['classement', '🏆 Votes'],
@@ -138,9 +138,9 @@ function Plats({ d, call }) {
   if (edit) return <PlatEdit p={edit} call={call} onDone={() => setEdit(null)} />
   return (
     <>
-      <button className="btn" onClick={() => setEdit({ nom: '', description: '', categorie: 'plat', statut: 'publie', ingredients: [] })}>➕ Ajouter un plat</button>
+      <button className="btn" onClick={() => setEdit({ nom: '', description: '', categorie: 'viande', statut: 'publie', ingredients: [] })}>➕ Ajouter un plat</button>
       {groupes.map(([st, titre]) => {
-        const ps = d.plats.filter((p) => p.statut === st)
+        const ps = d.plats.filter((p) => p.statut === st).sort((a, b) => ordreCat(a.categorie) - ordreCat(b.categorie))
         if (!ps.length) return null
         return (
           <div key={st}>
@@ -150,6 +150,7 @@ function Plats({ d, call }) {
               return (
                 <div key={p.id} className="carte plat-admin" onClick={() => setEdit(p)}>
                   <div>
+                    <div className="plat-desc">{labelCat(p.categorie)}</div>
                     <div className="plat-nom">{p.nom}</div>
                     {p.description && <div className="plat-desc">{p.description}</div>}
                     {f && <div className="plat-desc">💡 {p.propose_votant === 2 ? f.votant2 : f.votant1} ({f.nom})</div>}
@@ -179,6 +180,9 @@ function PlatEdit({ p, call, onDone }) {
       <button className="lien" onClick={onDone}>← Retour</button>
       <input className="gros" value={x.nom} onChange={(e) => setX({ ...x, nom: e.target.value })} placeholder="Nom du plat" />
       <input value={x.description || ''} onChange={(e) => setX({ ...x, description: e.target.value })} placeholder="Description (facultatif)" />
+      <select value={x.categorie} onChange={(e) => setX({ ...x, categorie: e.target.value })}>
+        {CATS_PLATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      </select>
       <div className="label">Ingrédients pour <b>1 portion adulte</b></div>
       <div className="aide">Conditionnement = taille du paquet vendu (ex. 500 pour un paquet de pâtes de 500 g). Laisse vide pour un produit au poids.</div>
       {x.ingredients.map((i, idx) => (
@@ -211,7 +215,16 @@ function Classement({ d }) {
   return (
     <>
       <div className="carte info">Score : 😍 = +3, 🙂 = +1, 😕 = −1. Touche un plat pour voir qui a voté quoi.</div>
-      {ps.map((p, i) => <LigneClassement key={p.id} p={p} rang={i + 1} fam={fam} planif={nbPlanif(p.id)} />)}
+      {CATS_PLATS.map(([cat, titre]) => {
+        const pc = ps.filter((p) => (CATS_PLATS.some(([k]) => k === p.categorie) ? p.categorie : 'plat') === cat)
+        if (!pc.length) return null
+        return (
+          <div key={cat}>
+            <h3>{titre}</h3>
+            {pc.map((p, i) => <LigneClassement key={p.id} p={p} rang={i + 1} fam={fam} planif={nbPlanif(p.id)} />)}
+          </div>
+        )
+      })}
     </>
   )
 }
@@ -248,12 +261,12 @@ function Planning({ d, call }) {
   const remplis = creneaux.filter(([j, r]) => d.planning.some((x) => x.jour === j && x.repas === r)).length
   return (
     <>
-      <div className="carte info">{remplis} / {creneaux.length} repas remplis. Les plats sont classés par score de vote. Tu peux mettre plusieurs plats sur un même repas (ex. melon + barbecue).</div>
+      <div className="carte info">{remplis} / {creneaux.length} repas remplis. Les plats sont classés par score de vote. Compose chaque repas en ajoutant plusieurs plats : par ex. melon + côte de bœuf + grenailles + haricots verts + glaces.</div>
       {jours.slice(0, -1).map((j) => (
         <div key={j} className="carte">
           <div className="jour">{fmtJour(j)}</div>
           {creneaux.filter(([jj]) => jj === j).map(([jj, r]) => {
-            const items = d.planning.filter((x) => x.jour === jj && x.repas === r)
+            const items = d.planning.filter((x) => x.jour === jj && x.repas === r).sort((a, b) => ordreCat(byId[a.plat_id]?.categorie) - ordreCat(byId[b.plat_id]?.categorie))
             return (
               <div key={r} className="creneau">
                 <div className="creneau-nom">{r === 'dejeuner' ? '☀️ Déjeuner' : '🌙 Dîner'}</div>
@@ -262,10 +275,14 @@ function Planning({ d, call }) {
                 ))}
                 <select value="" onChange={(e) => e.target.value && call('admin_planning_ajout', { p_jour: jj, p_repas: r, p_plat: e.target.value })}>
                   <option value="">➕ Ajouter un plat…</option>
-                  {plats.map((p) => {
-                    const n = d.planning.filter((x) => x.plat_id === p.id).length
-                    return <option key={p.id} value={p.id}>{p.nom} ({p.score > 0 ? '+' : ''}{p.score}){n ? ` · déjà ${n}×` : ''}</option>
-                  })}
+                  {CATS_PLATS.map(([cat, titre]) => (
+                    <optgroup key={cat} label={titre}>
+                      {plats.filter((p) => (CATS_PLATS.some(([k]) => k === p.categorie) ? p.categorie : 'plat') === cat).map((p) => {
+                        const n = d.planning.filter((x) => x.plat_id === p.id).length
+                        return <option key={p.id} value={p.id}>{p.nom} ({p.score > 0 ? '+' : ''}{p.score}){n ? ` · déjà ${n}×` : ''}</option>
+                      })}
+                    </optgroup>
+                  ))}
                 </select>
               </div>
             )

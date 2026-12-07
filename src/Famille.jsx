@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { rpc } from './api.js'
-import { CATS, NOTES, personnesFamille } from './calc.js'
+import { CATS, CATS_PLATS, NOTES, personnesFamille } from './calc.js'
 
 export default function Famille({ token }) {
   const [d, setD] = useState(null)
@@ -79,19 +79,24 @@ export default function Famille({ token }) {
             <div className="progres">{nomVotant} a voté pour <b>{nbVotes}</b> / {plats.length} plats</div>
           </div>
 
-          {plats.map((p) => (
-            <div key={p.id} className="carte plat">
-              <div className="plat-nom">{p.nom}</div>
-              {p.description && <div className="plat-desc">{p.description}</div>}
-              {p.propose_par_nom && <div className="plat-desc">💡 Proposé par la famille {p.propose_par_nom}</div>}
-              <div className="notes">
-                {Object.entries(NOTES).map(([k, n]) => (
-                  <button key={k} disabled={ferme} className={'note ' + k + (p['note' + votant] === k ? ' on' : '')} onClick={() => voter(p, k)}>
-                    <span>{n.emoji}</span>{n.label}
-                  </button>
-                ))}
-              </div>
-              <div className="compteurs">Tout le monde : 😍 {p.adore} · 🙂 {p.ok} · 😕 {p.bof}</div>
+          {[...CATS_PLATS, ...[...new Set(plats.map((p) => p.categorie))].filter((c) => !CATS_PLATS.some(([k]) => k === c)).map((c) => [c, c])].map(([cat, titre]) => plats.some((p) => p.categorie === cat) && (
+            <div key={cat}>
+              <h3 className="cat-titre">{titre}</h3>
+              {plats.filter((p) => p.categorie === cat).map((p) => (
+                <div key={p.id} className="carte plat">
+                  <div className="plat-nom">{p.nom}</div>
+                  {p.description && <div className="plat-desc">{p.description}</div>}
+                  {p.propose_par_nom && <div className="plat-desc">💡 Proposé par la famille {p.propose_par_nom}</div>}
+                  <div className="notes">
+                    {Object.entries(NOTES).map(([k, n]) => (
+                      <button key={k} disabled={ferme} className={'note ' + k + (p['note' + votant] === k ? ' on' : '')} onClick={() => voter(p, k)}>
+                        <span>{n.emoji}</span>{n.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="compteurs">Tout le monde : 😍 {p.adore} · 🙂 {p.ok} · 😕 {p.bof}</div>
+                </div>
+              ))}
             </div>
           ))}
 

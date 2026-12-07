@@ -5,6 +5,13 @@ export const CATS = {
   boissons: { label: 'Boissons & pain des repas', emoji: '💧', champ: 'nb_repas' },
 }
 
+export const CATS_PLATS = [
+  ['viande', '🥩 Viandes'], ['plat', '🍲 Plats chauds complets'], ['accompagnement', '🥔 Accompagnements'],
+  ['legume', '🥦 Légumes'], ['salade', '🥗 Salades & entrées'], ['dessert', '🍨 Desserts'],
+]
+export const labelCat = (c) => (CATS_PLATS.find(([k]) => k === c) || [c, c])[1]
+export const ordreCat = (c) => { const i = CATS_PLATS.findIndex(([k]) => k === c); return i < 0 ? 99 : i }
+
 export const NOTES = {
   adore: { emoji: '😍', label: "J'adore", pts: 3 },
   ok: { emoji: '🙂', label: 'Ok', pts: 1 },
