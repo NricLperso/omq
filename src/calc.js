@@ -71,7 +71,14 @@ export function listeCourses(data) {
     const nb = nbParProduit[pr.id] || 0
     if (!nb) continue
     const occ = Number(s[CATS[pr.categorie].champ] || 0)
-    add(pr.nom.replace(/\s*\(ados !\)/, ''), nb * occ * Number(pr.quantite), pr.unite, pr.rayon, pr.conditionnement, `${CATS[pr.categorie].label} (${nb} pers.)`)
+    const src = `${CATS[pr.categorie].label} (${nb} pers.)`
+    const compo = Array.isArray(pr.composition) ? pr.composition : null
+    if (compo && compo.length) {
+      // cocktail : quantite = nb de verres par personne, composition = ingrédients par verre
+      for (const c of compo) add(c.nom, nb * occ * Number(pr.quantite) * Number(c.quantite), c.unite, c.rayon, c.conditionnement, `${pr.nom} — ${src}`)
+    } else {
+      add(pr.nom.replace(/\s*\(ados !\)/, ''), nb * occ * Number(pr.quantite), pr.unite, pr.rayon, pr.conditionnement, src)
+    }
   }
   const res = [...items.values()].map((it) => {
     const total = it.total * marge

@@ -362,6 +362,9 @@ function ProduitEdit({ p, call, nb, nouveau }) {
   return (
     <div className="carte compact">
       {nouveau && <div className="label">➕ Nouveau produit</div>}
+      {Array.isArray(p.composition) && p.composition.length > 0 && (
+        <div className="aide">🍹 Cocktail — par verre : {p.composition.map((c) => `${c.nom} ${fmtNum(c.quantite, 2)} ${c.unite}`).join(' · ')}. Quantité ci-dessous = verres par personne.</div>
+      )}
       <div className="ingr">
         <input className="ingr-nom" value={x.nom} onChange={(e) => setX({ ...x, nom: e.target.value })} placeholder="Produit" />
         {!nouveau && <span className="badge">[{nb}]</span>}
