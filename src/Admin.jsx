@@ -79,18 +79,46 @@ function Suivi({ d }) {
       </div>
       {sugg > 0 && <div className="carte info">💡 {sugg} suggestion(s) de plat à valider dans l'onglet « Plats ».</div>}
       <div className="carte info">{s.votes_ouverts ? '🟢 Les votes sont ouverts.' : '🔒 Les votes sont fermés.'} (modifiable dans Réglages)</div>
-      {d.familles.map((f) => {
-        const v1 = plats.filter((p) => p.votes.some((v) => v.famille_id === f.id && v.votant === 1)).length
-        const v2 = plats.filter((p) => p.votes.some((v) => v.famille_id === f.id && v.votant === 2)).length
-        const q = d.choix.filter((c) => c.famille_id === f.id && c.nb > 0).length
+      {(() => {
+        const statut = (f, v) => {
+          const nb = plats.filter((p) => p.votes.some((x) => x.famille_id === f.id && x.votant === v)).length
+          const val = v === 1 ? f.valide1 : f.valide2
+          const mod = v === 1 ? f.modif1 : f.modif2
+          const nom = v === 1 ? f.votant1 : f.votant2
+          if (val) return { nom, ok: true, txt: `✅ validé le ${new Date(val).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}${mod && mod > val ? ' (modifié depuis)' : ''}` }
+          if (nb) return { nom, ok: false, txt: `⏳ en cours (${nb}/${plats.length})` }
+          return { nom, ok: false, txt: '⬜ pas commencé' }
+        }
+        const retard = []
+        const cartes = d.familles.map((f) => {
+          const st = [statut(f, 1), statut(f, 2)]
+          st.forEach((x) => { if (!x.ok) retard.push(`${x.nom} ${f.nom}`) })
+          const qf = f.quest_faits || {}
+          const qManque = Object.keys(CATS).filter((k) => !qf[k])
+          if (qManque.length) retard.push(`questionnaires famille ${f.nom}`)
+          return (
+            <div key={f.id} className="carte">
+              <div className="ligne-titre"><b>Famille {f.nom}</b><span>{personnesFamille(f)} pers. · {fmtNum(portionsFamille(f, s.coef_enfant))} portions</span></div>
+              {st.map((x, i) => <div key={i} className="progres">{i === 0 ? '👨' : '👩'} <b>{x.nom}</b> : {x.txt}</div>)}
+              <div className="progres">👪 Questionnaires : {Object.keys(CATS).map((k) => `${CATS[k].emoji}${qf[k] ? '✅' : '⬜'}`).join('  ')}</div>
+              {f.commentaire && <div className="citation">💬 {f.commentaire}</div>}
+            </div>
+          )
+        })
+        const relance = `Petit rappel 🍽️ OMQ : il manque encore les réponses de ${retard.join(', ')}. C'est par ici, ça prend 5 minutes : ${lienCommun()}`
         return (
-          <div key={f.id} className="carte">
-            <div className="ligne-titre"><b>Famille {f.nom}</b><span>{personnesFamille(f)} pers. · {fmtNum(portionsFamille(f, s.coef_enfant))} portions</span></div>
-            <div className="progres">👨 {f.votant1} : {v1}/{plats.length} votes · 👩 {f.votant2} : {v2}/{plats.length} votes · 🥐 {q} produits cochés</div>
-            {f.commentaire && <div className="citation">💬 {f.commentaire}</div>}
-          </div>
+          <>
+            {retard.length > 0 && (
+              <div className="carte">
+                <div className="label">⏰ {retard.length} réponse(s) manquante(s)</div>
+                <a className="btn petit vert" href={`https://wa.me/?text=${encodeURIComponent(relance)}`} target="_blank" rel="noreferrer">💬 Relancer sur WhatsApp</a>
+              </div>
+            )}
+            {retard.length === 0 && d.familles.length > 0 && <div className="carte succes">🎉 Tout le monde a validé ! Tu peux fermer les votes et faire le planning.</div>}
+            {cartes}
+          </>
         )
-      })}
+      })()}
     </>
   )
 }
@@ -151,7 +179,7 @@ function Plats({ d, call }) {
                 <div key={p.id} className="carte plat-admin" onClick={() => setEdit(p)}>
                   <div>
                     <div className="plat-desc">{labelCat(p.categorie)}</div>
-                    <div className="plat-nom">{p.nom}</div>
+                    <div className="plat-nom">{p.emoji} {p.nom}</div>
                     {p.description && <div className="plat-desc">{p.description}</div>}
                     {f && <div className="plat-desc">💡 {p.propose_votant === 2 ? f.votant2 : f.votant1} ({f.nom})</div>}
                   </div>
@@ -170,7 +198,7 @@ function PlatEdit({ p, call, onDone }) {
   const [x, setX] = useState({ ...p, ingredients: (p.ingredients || []).map((i) => ({ ...i })) })
   const setI = (idx, k, v) => setX({ ...x, ingredients: x.ingredients.map((i, j) => j === idx ? { ...i, [k]: v } : i) })
   const sauver = async (statut) => {
-    const payload = { id: p.id, nom: x.nom, description: x.description, categorie: x.categorie, statut: statut || x.statut,
+    const payload = { id: p.id, emoji: x.emoji || '', nom: x.nom, description: x.description, categorie: x.categorie, statut: statut || x.statut,
       ingredients: x.ingredients.map((i) => ({ nom: i.nom, quantite: Number(String(i.quantite).replace(',', '.')) || 0, unite: i.unite, rayon: i.rayon, conditionnement: i.conditionnement === '' || i.conditionnement == null ? '' : String(i.conditionnement).replace(',', '.') })) }
     await call('admin_plat', { p: payload })
     onDone()
@@ -178,7 +206,10 @@ function PlatEdit({ p, call, onDone }) {
   return (
     <div className="carte">
       <button className="lien" onClick={onDone}>← Retour</button>
-      <input className="gros" value={x.nom} onChange={(e) => setX({ ...x, nom: e.target.value })} placeholder="Nom du plat" />
+      <div className="ingr">
+        <input className="ingr-q" value={x.emoji || ''} onChange={(e) => setX({ ...x, emoji: e.target.value })} placeholder="🍽️" aria-label="Émoji" />
+        <input className="gros ingr-nom" value={x.nom} onChange={(e) => setX({ ...x, nom: e.target.value })} placeholder="Nom du plat" />
+      </div>
       <input value={x.description || ''} onChange={(e) => setX({ ...x, description: e.target.value })} placeholder="Description (facultatif)" />
       <select value={x.categorie} onChange={(e) => setX({ ...x, categorie: e.target.value })}>
         {CATS_PLATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}

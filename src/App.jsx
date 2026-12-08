@@ -13,6 +13,9 @@ function useHash() {
   return h
 }
 
+const lire = (k) => { try { return localStorage.getItem(k) || '' } catch { return '' } }
+const ecrire = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k) } catch {} }
+
 export default function App() {
   const h = useHash().replace(/^#\/?/, '')
   const [type, id] = h.split('/')
@@ -23,34 +26,44 @@ export default function App() {
 function Commun() {
   const [familles, setFamilles] = useState(null)
   const [err, setErr] = useState('')
-  const [choix, setChoix] = useState(() => { try { return localStorage.getItem('omq-famille') || '' } catch { return '' } })
+  const [token, setToken] = useState(() => lire('omq-famille'))
+  const [votant, setVotant] = useState(() => Number(lire('omq-votant')) || 0)
   useEffect(() => { rpc('liste_familles').then(setFamilles).catch((e) => setErr(e.message)) }, [])
-  const choisir = (t) => { setChoix(t); try { localStorage.setItem('omq-famille', t) } catch {} }
 
-  if (err) return <div className="page"><div className="carte erreur">😬 {err}</div></div>
-  if (!familles) return <div className="page"><div className="chargement">Chargement…</div></div>
-  const actif = familles.find((f) => f.token === choix)
+  const choisirFamille = (t) => { setToken(t); ecrire('omq-famille', t); setVotant(0); ecrire('omq-votant', '') }
+  const choisirVotant = (v) => { setVotant(v); ecrire('omq-votant', String(v)) }
+  const changer = () => { choisirFamille(''); window.scrollTo(0, 0) }
 
-  return (
-    <>
-      <div className="familles-bar">
-        <div className="familles-titre">🍽️ <b>OMQ</b> · Choisis ta famille</div>
-        <nav className="onglets familles">
-          {familles.map((f) => (
-            <button key={f.token} className={actif?.token === f.token ? 'on' : ''} onClick={() => choisir(f.token)}>{f.nom}</button>
-          ))}
-        </nav>
+  if (err) return <div className="page"><div className="carte erreur">😬 Impossible de charger l'appli : {err}<br />Réessaie dans un moment.</div></div>
+  if (!familles) return <div className="page"><div className="chargement">🍽️<br />Chargement…</div></div>
+  const fam = familles.find((f) => f.token === token)
+
+  if (!fam) return (
+    <div className="page accueil">
+      <div className="logo">🍽️</div>
+      <h1>OMQ</h1>
+      <p className="sous">On mange quoi&nbsp;?</p>
+      <p className="intro">Vacances du 14 au 21 août ☀️<br />Votez pour les menus et dites-nous ce que vous prenez au petit-déj, au goûter et à l'apéro.</p>
+      <div className="label centre">Choisis ta famille</div>
+      <div className="grille">
+        {familles.map((f) => <button key={f.token} className="tuile" onClick={() => choisirFamille(f.token)}>{f.nom}</button>)}
       </div>
-      {actif ? <Famille key={actif.token} token={actif.token} /> : (
-        <div className="page accueil">
-          <div className="logo">🍽️</div>
-          <h1>OMQ</h1>
-          <p className="sous">On mange quoi ?</p>
-          <div className="carte">
-            <p>Bienvenue ! 👆 Clique sur <b>l'onglet de ta famille</b> en haut pour voter sur les menus des vacances et répondre aux questions (petit-déj, goûter, apéro…).</p>
-          </div>
-        </div>
-      )}
-    </>
+    </div>
   )
+
+  if (votant !== 1 && votant !== 2) return (
+    <div className="page accueil">
+      <div className="logo">👋</div>
+      <h2>Famille {fam.nom}</h2>
+      <div className="label centre">Qui es-tu&nbsp;?</div>
+      <div className="grille deux">
+        <button className="tuile grande" onClick={() => choisirVotant(1)}><span>👨</span>{fam.votant1}</button>
+        <button className="tuile grande" onClick={() => choisirVotant(2)}><span>👩</span>{fam.votant2}</button>
+      </div>
+      <p className="aide centre">Chacun des deux parents vote de son côté.<br />Tu pourras mettre vos prénoms ensuite.</p>
+      <button className="lien" onClick={changer}>← Ce n'est pas ma famille</button>
+    </div>
+  )
+
+  return <Famille key={token + votant} token={token} votant={votant} onChanger={changer} onAutreVotant={() => choisirVotant(votant === 1 ? 2 : 1)} />
 }
