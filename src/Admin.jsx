@@ -99,7 +99,7 @@ function Suivi({ d }) {
           return (
             <div key={f.id} className="carte">
               <div className="ligne-titre"><b>Famille {f.nom}</b><span>{personnesFamille(f)} pers. · {fmtNum(portionsFamille(f, s.coef_enfant))} portions</span></div>
-              {st.map((x, i) => <div key={i} className="progres">{i === 0 ? '👨' : '👩'} <b>{x.nom}</b> : {x.txt}</div>)}
+              {st.map((x, i) => <div key={i} className="progres">🙋 <b>{x.nom}</b> : {x.txt}</div>)}
               <div className="progres">👪 Questionnaires : {Object.keys(CATS).map((k) => `${CATS[k].emoji}${qf[k] ? '✅' : '⬜'}`).join('  ')}</div>
               {f.commentaire && <div className="citation">💬 {f.commentaire}</div>}
             </div>

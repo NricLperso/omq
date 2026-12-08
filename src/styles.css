@@ -166,3 +166,4 @@ input.gros { font-weight: 700; font-size: 18px; }
 .carte.recap div { margin: 4px 0; }
 .toast { top: 64px; bottom: auto; background: var(--vert); }
 @media (max-width: 360px) { .vb { width: 40px; height: 40px; font-size: 20px; } .vote-emoji { display: none; } }
+.tuile.grande span.initiale { width: 56px; height: 56px; border-radius: 50%; background: var(--acc); color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; }

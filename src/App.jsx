@@ -57,10 +57,10 @@ function Commun() {
       <h2>Famille {fam.nom}</h2>
       <div className="label centre">Qui es-tu&nbsp;?</div>
       <div className="grille deux">
-        <button className="tuile grande" onClick={() => choisirVotant(1)}><span>👨</span>{fam.votant1}</button>
-        <button className="tuile grande" onClick={() => choisirVotant(2)}><span>👩</span>{fam.votant2}</button>
+        <button className="tuile grande" onClick={() => choisirVotant(1)}><span className="initiale">{(fam.votant1 || '?').charAt(0).toUpperCase()}</span>{fam.votant1}</button>
+        <button className="tuile grande" onClick={() => choisirVotant(2)}><span className="initiale">{(fam.votant2 || '?').charAt(0).toUpperCase()}</span>{fam.votant2}</button>
       </div>
-      <p className="aide centre">Chacun des deux parents vote de son côté.<br />Tu pourras mettre vos prénoms ensuite.</p>
+      <p className="aide centre">Chacun des deux parents vote de son côté.</p>
       <button className="lien" onClick={changer}>← Ce n'est pas ma famille</button>
     </div>
   )
